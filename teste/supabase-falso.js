@@ -22,6 +22,31 @@ const banco = { memorias, categorias: cats, lancamentos: [
   L(-1, 8, 'Mercado', 'Mercado', 610, 'credito', 'painel'), L(-1, 20, 'Viagem', 'Lazer', 700, 'credito', 'painel'),
 ] };
 let ouvintes = [];
+// Mês de ponto inventado, no formato da função painel_ponto do banco.
+function pontoFalso(mes) {
+  const [a, m] = mes.split('-').map(Number), fim = new Date(a, m, 0).getDate(), hj = dia(0, hoje.getDate());
+  const jornada = { 1: 558, 2: 558, 3: 558, 4: 558, 5: 408 }, b = (tipo, hora, corrigido = false) => ({ id: id(), tipo, hora, corrigido });
+  const dias = []; let trab = 0, prev = 0, saldo = 0, incompletos = 0;
+  for (let d = 1; d <= fim; d++) {
+    const dt = new Date(a, m - 1, d), iso = `${a}-${pad(m)}-${pad(d)}`, semana = dt.getDay() || 7, previsto = d === 9 ? 0 : jornada[semana] ?? 0;
+    let x = { dia: iso, semana, batidas: [], motivo: d === 9 ? 'feriado' : null, trabalhado: null, previsto, saldo: null, situacao: 'futuro' };
+    if (iso <= hj) {
+      if (d === 9) x = { ...x, situacao: 'feriado', saldo: 0 };
+      else if (!previsto) x.situacao = 'sem_expediente';
+      else if (iso === hj) x = { ...x, batidas: [b('entrada', '07:42')], situacao: 'em_andamento' };
+      else if (d === 4) x = { ...x, situacao: 'falta', saldo: -previsto };
+      else if (d === 8) x = { ...x, batidas: [b('entrada', '07:40')], situacao: 'incompleto' };
+      else {
+        const extra = d % 5 === 0 ? 62 : d % 7 === 0 ? -25 : 3, saida = previsto + 30 + 460 + extra;
+        x = { ...x, batidas: [b('entrada', '07:40'), b('saida', `${pad(Math.floor(saida / 60))}:${pad(saida % 60)}`, d % 6 === 0)], trabalhado: previsto + extra, saldo: Math.abs(extra) <= 10 ? 0 : extra, situacao: 'ok' };
+      }
+      if (x.situacao === 'incompleto') incompletos++;
+      if (x.saldo != null) { saldo += x.saldo; prev += x.previsto; trab += x.trabalhado ?? 0; }
+    }
+    dias.push(x);
+  }
+  return { inicio: mes, dias, trabalhado: trab, previsto: prev, saldo, incompletos, jornada, almoco: 30, tolerancia: 10 };
+}
 function consulta(tabela) {
   const f = []; let op = 'select', carga = null, ordem = null;
   const q = {
@@ -48,7 +73,7 @@ export function createClient() {
   return {
     auth: { onAuthStateChange(fn) { setTimeout(() => fn('SIGNED_IN', { user: { id: 'u' } })); }, signOut() {}, signInWithOtp() {} },
     from: consulta,
-    rpc(nome, a) { const m = banco.memorias.find(x => x.id === a.p_id); if (m) m.painel_pediu = a.p_acao; return Promise.resolve({ data: null, error: m ? null : { message: 'não achei' } }); },
+    rpc(nome, a) { if (nome === 'painel_ponto') return Promise.resolve({ data: pontoFalso(a.p_mes), error: null }); const m = banco.memorias.find(x => x.id === a.p_id); if (m) m.painel_pediu = a.p_acao; return Promise.resolve({ data: null, error: m ? null : { message: 'não achei' } }); },
     channel() { const ch = { on(_t, _f, fn) { ouvintes.push(fn); return ch; }, subscribe(fn) { fn?.('SUBSCRIBED'); return ch; } }; return ch; },
   };
 }

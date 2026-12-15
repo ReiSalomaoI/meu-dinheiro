@@ -36,7 +36,7 @@ $('sair').onclick = () => sb.auth.signOut();
 let iniciado = false;
 function iniciar() {
   if (iniciado) return; iniciado = true; carregar();
-  if (location.hash === '#memoria') mostrarVista('memoria');
+  if (['#memoria', '#ponto'].includes(location.hash)) mostrarVista(location.hash.slice(1));
   sb.channel('lancamentos').on('postgres_changes', { event: '*', schema: 'public', table: 'lancamentos' },
     p => { if (p.eventType === 'INSERT') novoId = p.new.id; carregar(); })
     .subscribe(s => $('vivo').style.opacity = s === 'SUBSCRIBED' ? 1 : 0.4);
@@ -344,17 +344,57 @@ $('mem-lista').onclick = async e => {
   m.painel_pediu = b.dataset.a; desenharMemoria();
 };
 function mostrarVista(v, link) {
-  $('vista-dinheiro').hidden = v === 'memoria'; $('vista-memoria').hidden = v !== 'memoria'; $('abrir').hidden = v === 'memoria';
-  if (v !== 'memoria' && cats.length) desenhar(); // os gráficos precisam da largura da tela visível
-  const alvo = link ?? document.querySelector(v === 'memoria' ? 'nav.baixo a[data-vista]' : 'nav.baixo a');
+  for (const x of ['dinheiro', 'memoria', 'ponto']) $('vista-' + x).hidden = x !== v;
+  $('abrir').hidden = v !== 'dinheiro';
+  if (v === 'dinheiro' && cats.length) desenhar(); // os gráficos precisam da largura da tela visível
+  const alvo = link ?? (v === 'dinheiro' ? document.querySelector('nav.baixo a') : document.querySelector(`nav.baixo a[data-vista="${v}"]`));
   document.querySelectorAll('nav.baixo a').forEach(a => a.classList.toggle('ativo', a === alvo));
   if (v === 'memoria' && !memIniciada) {
     memIniciada = true; carregarMemoria();
     sb.channel('memorias').on('postgres_changes', { event: '*', schema: 'public', table: 'memorias' }, () => carregarMemoria()).subscribe();
   }
+  if (v === 'ponto' && !pontoIniciado) {
+    pontoIniciado = true; carregarPonto();
+    for (const tabela of ['ponto', 'ponto_dias']) sb.channel(tabela).on('postgres_changes', { event: '*', schema: 'public', table: tabela }, () => carregarPonto()).subscribe();
+  }
 }
 document.querySelector('nav.baixo').addEventListener('click', e => {
   const a = e.target.closest('a'); if (!a) return;
-  if (a.dataset.vista === 'memoria') { e.preventDefault(); history.replaceState(null, '', '#memoria'); mostrarVista('memoria', a); window.scrollTo(0, 0); }
-  else mostrarVista('dinheiro', a);
+  if (a.dataset.vista) { e.preventDefault(); history.replaceState(null, '', '#' + a.dataset.vista); mostrarVista(a.dataset.vista, a); window.scrollTo(0, 0); }
+  else { if (location.hash === '#memoria' || location.hash === '#ponto') history.replaceState(null, '', location.pathname); mostrarVista('dinheiro', a); }
 });
+
+// ---------- ponto do trabalho ----------
+// O banco calcula tudo (função painel_ponto); a tela só mostra. Quem registra é o bot, pelo WhatsApp.
+let pAno = hoje.getFullYear(), pMes = hoje.getMonth(), pontoIniciado = false;
+const SEMANA = ['', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
+const NOME_DIA = ['', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
+const dur = m => { m = Math.abs(Math.round(m)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${pad(m % 60)}`; };
+const saldoTxt = m => !m ? 'no horário' : (m > 0 ? '+' : '−') + dur(m);
+const SITUACAO = { falta: 'Falta', incompleto: 'Falta entrada ou saída', em_andamento: 'Em andamento', hoje: 'Ainda sem batida hoje',
+  folga: 'Folga', feriado: 'Feriado', ferias: 'Férias', atestado: 'Atestado', sem_expediente: 'Sem expediente' };
+$('ponto-ant').onclick = () => { if (--pMes < 0) { pMes = 11; pAno--; } carregarPonto(); };
+$('ponto-prox').onclick = () => { if (++pMes > 11) { pMes = 0; pAno++; } carregarPonto(); };
+async function carregarPonto() {
+  $('ponto-mes-nome').textContent = `${MESES[pMes]} de ${pAno}`;
+  const { data, error } = await sb.rpc('painel_ponto', { p_mes: ymd(new Date(pAno, pMes, 1)) });
+  if (error) { $('ponto-lista').innerHTML = `<li class="sub">Não carregou: ${esc(error.message)}</li>`; return; }
+  desenharPonto(data);
+}
+function desenharPonto(m) {
+  const s = $('ponto-saldo');
+  s.textContent = saldoTxt(m.saldo); s.className = 'valor' + (m.saldo > 0 ? ' positivo' : m.saldo < 0 ? ' negativo' : '');
+  $('ponto-trab').textContent = dur(m.trabalhado); $('ponto-prev').textContent = dur(m.previsto);
+  $('ponto-pend').textContent = m.incompletos; $('ponto-pend').className = m.incompletos ? 'negativo' : '';
+  const j = m.jornada ?? {}, dias = Object.keys(j).sort();
+  $('ponto-jornada').innerHTML = dias.map(k => `<span>${NOME_DIA[k]}</span><b>${dur(j[k])}</b>`).join('')
+    + `<span>Almoço</span><b>${m.almoco} min (descontado)</b><span>Tolerância</span><b>até ${m.tolerancia} min por dia</b>`;
+  const vis = m.dias.filter(d => d.situacao !== 'futuro' && d.situacao !== 'antes_do_controle' && !(d.situacao === 'sem_expediente' && !d.batidas.length)).reverse();
+  $('ponto-lista').innerHTML = vis.length ? vis.map(d => {
+    const horas = d.batidas.map(b => esc(b.hora) + (b.corrigido ? '<span class="corr" title="Horário corrigido">*</span>' : '')).join(' → ');
+    const detalhe = d.trabalhado != null ? `${dur(d.trabalhado)} trabalhadas${d.motivo ? ' · ' + SITUACAO[d.motivo] : ''}` : SITUACAO[d.situacao] ?? '';
+    const chip = d.saldo == null ? '' : `<span class="chip ${d.saldo > 0 ? 'mais-tempo' : d.saldo < 0 ? 'menos-tempo' : ''}">${saldoTxt(d.saldo)}</span>`;
+    return `<li class="ponto-dia"><div class="quando"><b>${d.dia.slice(8, 10)}/${d.dia.slice(5, 7)}</b><span>${SEMANA[d.semana]}</span></div>
+      <div class="meio"><div class="horas">${horas || '<span class="sub" style="margin:0">sem batidas</span>'}</div><div class="det">${esc(detalhe)}</div></div>${chip}</li>`;
+  }).join('') : '<li class="sub">Nenhuma batida neste mês. No WhatsApp: "batendo ponto de entrada".</li>';
+}
