@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Restaurar backup do bot</title>
+<style>
+  :root { color-scheme: dark; --page: #0b0b0b; --surface: #191919; --surface-2: #232323; --ink: #efefef; --ink-2: #9c9c9c;
+    --border: rgba(255,255,255,0.10); --series-1: #338ced; --good-text: #53c556; --critical: #dc3c3d; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .wrap { max-width: 520px; margin: 0 auto; padding: 20px 16px 40px; }
+  .cartao { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px; margin-bottom: 12px; }
+  h1 { font-size: 22px; margin: 0 0 4px; } h2 { font-size: 16px; margin: 0 0 8px; }
+  .sub { color: var(--ink-2); font-size: 13px; margin: 0; }
+  label { display: block; font-size: 13px; color: var(--ink-2); margin: 12px 0 4px; }
+  input, select { width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); color: var(--ink); font: inherit; }
+  button { width: 100%; margin-top: 16px; padding: 14px; border: 0; border-radius: 14px; background: var(--series-1); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+  button:disabled { opacity: .6; cursor: default; }
+  ol { padding-left: 20px; margin: 8px 0 0; } li { margin: 4px 0; }
+  code { background: var(--surface-2); padding: 1px 5px; border-radius: 6px; }
+  #msg.ok { color: var(--good-text); } #msg.erro { color: var(--critical); }
+  a { color: var(--series-1); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Restaurar backup do bot</h1>
+  <p class="sub">Para quando o computador do bot quebrar ou for trocado. Tudo é aberto aqui, no seu navegador: a senha não sai do aparelho.</p>
+
+  <form class="cartao" id="form" autocomplete="off">
+    <h2>1. Kit de recuperação</h2>
+    <p class="sub">As duas linhas que você guardou do arquivo <code>recuperacao.txt</code>.</p>
+    <label for="chave">Chave do bot</label>
+    <input id="chave" required spellcheck="false">
+    <label for="senha">Senha do backup</label>
+    <input id="senha" type="password" required spellcheck="false">
+    <label for="dia">Qual dia</label>
+    <select id="dia"><option value="">O mais recente</option></select>
+    <button id="ir">Baixar o bot restaurado</button>
+    <p class="sub" id="msg" style="margin-top:10px"></p>
+  </form>
+
+  <section class="cartao">
+    <h2>2. Depois de baixar</h2>
+    <ol class="sub">
+      <li>Instale o Node.js (nodejs.org) no computador novo.</li>
+      <li>Descompacte o <code>bot-whatsapp.zip</code> em <code>Documentos</code> ou onde preferir.</li>
+      <li>Na pasta, abra o terminal e rode <code>npm install</code>.</li>
+      <li>Abra o arquivo <code>.env</code> e cole a chave do Gemini depois de <code>GEMINI_API_KEY=</code>. A chave do bot já vem preenchida.</li>
+      <li>Rode <code>iniciar.bat</code> e leia o QR Code com o WhatsApp, como na primeira vez.</li>
+    </ol>
+    <p class="sub" style="margin-top:8px"><a href="./">Voltar ao painel</a></p>
+  </section>
+</div>
+
+<script type="module">
+import { SUPABASE_URL, SUPABASE_CHAVE } from './config.js';
+const $ = (id) => document.getElementById(id);
+const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const msg = (t, tipo = '') => { $('msg').textContent = t; $('msg').className = tipo; };
+
+async function ler(chave, dia) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/bot_backup_ler`, {
+    method: 'POST', headers: { apikey: SUPABASE_CHAVE, 'content-type': 'application/json' },
+    body: JSON.stringify({ p_chave: chave, p_dia: dia || null }),
+  });
+  const d = await r.json().catch(() => null);
+  if (!r.ok) throw new Error(/Chave do bot/.test(d?.message ?? '') ? 'a chave do bot não foi aceita' : d?.message ?? `erro ${r.status}`);
+  return d;
+}
+
+async function destrancar(texto, senha) {
+  const { it, sal, iv, ct } = JSON.parse(texto);
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(senha), 'PBKDF2', false, ['deriveKey']);
+  const chave = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: b64(sal), iterations: it }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  try { return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(iv) }, chave, b64(ct))); }
+  catch { throw new Error('a senha do backup não confere'); }
+}
+
+async function descompactar(bytes) {
+  const s = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return JSON.parse(await new Response(s).text());
+}
+
+// ZIP simples, sem compressão: abre no Windows com dois cliques.
+const CRC = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+const crc32 = (b) => { let c = 0xffffffff; for (const x of b) c = CRC[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+function zip(arquivos) {
+  const partes = [], central = []; let pos = 0;
+  for (const [nome, dados] of arquivos) {
+    const n = new TextEncoder().encode(nome), crc = crc32(dados);
+    const local = new DataView(new ArrayBuffer(30));
+    [[0, 0x04034b50, 4], [4, 20, 2], [6, 0x0800, 2], [8, 0, 2], [10, 0, 2], [12, 0x21, 2], [14, crc, 4], [18, dados.length, 4], [22, dados.length, 4], [26, n.length, 2], [28, 0, 2]]
+      .forEach(([o, v, t]) => t === 4 ? local.setUint32(o, v, true) : local.setUint16(o, v, true));
+    const cab = new DataView(new ArrayBuffer(46));
+    [[0, 0x02014b50, 4], [4, 20, 2], [6, 20, 2], [8, 0x0800, 2], [10, 0, 2], [12, 0, 2], [14, 0x21, 2], [16, crc, 4], [20, dados.length, 4], [24, dados.length, 4], [28, n.length, 2], [42, pos, 4]]
+      .forEach(([o, v, t]) => t === 4 ? cab.setUint32(o, v, true) : cab.setUint16(o, v, true));
+    partes.push(local, n, dados); central.push(cab, n);
+    pos += 30 + n.length + dados.length;
+  }
+  const tam = central.reduce((s, x) => s + x.byteLength, 0), fim = new DataView(new ArrayBuffer(22));
+  [[0, 0x06054b50, 4], [8, arquivos.length, 2], [10, arquivos.length, 2], [12, tam, 4], [16, pos, 4]]
+    .forEach(([o, v, t]) => t === 4 ? fim.setUint32(o, v, true) : fim.setUint16(o, v, true));
+  return new Blob([...partes, ...central, fim], { type: 'application/zip' });
+}
+
+$('form').onsubmit = async (e) => {
+  e.preventDefault();
+  const chave = $('chave').value.trim(), senha = $('senha').value.trim();
+  $('ir').disabled = true; msg('Baixando o backup...');
+  try {
+    const b = await ler(chave, $('dia').value);
+    if ($('dia').options.length === 1) $('dia').innerHTML += b.dias.map((d) => `<option value="${d}">${d.split('-').reverse().join('/')}</option>`).join('');
+    msg('Abrindo o cadeado...');
+    const pacote = await descompactar(await destrancar(b.dados, senha));
+    const enc = new TextEncoder();
+    const lista = Object.entries(pacote.arquivos).map(([nome, dados]) => [`bot-whatsapp/${nome}`, b64(dados)]);
+    lista.push(['bot-whatsapp/.env', enc.encode(`GEMINI_API_KEY=\r\nFINANCEIRO_CHAVE=${chave}\r\n`)]);
+    lista.push(['bot-whatsapp/config/backup.senha', enc.encode(senha)]);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(zip(lista)); a.download = 'bot-whatsapp.zip'; a.click();
+    msg(`Pronto: backup de ${b.dia.split('-').reverse().join('/')}, com ${lista.length} arquivos. Siga o passo 2.`, 'ok');
+  } catch (err) { msg('Não deu certo: ' + err.message + '.', 'erro'); }
+  $('ir').disabled = false;
+};
+</script>
+</body>
+</html>

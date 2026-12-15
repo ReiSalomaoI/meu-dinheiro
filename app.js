@@ -36,6 +36,7 @@ $('sair').onclick = () => sb.auth.signOut();
 let iniciado = false;
 function iniciar() {
   if (iniciado) return; iniciado = true; carregar();
+  if (location.hash === '#memoria') mostrarVista('memoria');
   sb.channel('lancamentos').on('postgres_changes', { event: '*', schema: 'public', table: 'lancamentos' },
     p => { if (p.eventType === 'INSERT') novoId = p.new.id; carregar(); })
     .subscribe(s => $('vivo').style.opacity = s === 'SUBSCRIBED' ? 1 : 0.4);
@@ -55,7 +56,7 @@ async function carregar() {
   doMes = l.data.filter(x => x.data >= ini); doAnt = l.data.filter(x => x.data < ini);
   desenhar();
 }
-function desenhar() { topo(); linha(); categorias(); lista(); cartao(); }
+function desenhar() { if ($('vista-dinheiro').hidden) return; topo(); linha(); categorias(); lista(); cartao(); }
 
 $('mes-ant').onclick = () => { if (--mes < 0) { mes = 11; ano--; } carregar(); };
 $('mes-prox').onclick = () => { if (++mes > 11) { mes = 0; ano++; } carregar(); };
@@ -302,3 +303,58 @@ $('folha').onsubmit = async e => {
   if (error) return $('f-msg').textContent = 'Não deu certo: ' + error.message;
   novoId = criadas[0].id; e.target.reset(); area.classList.remove('aberta'); carregar();
 };
+
+// ---------- memória do assistente ----------
+// O painel só pede (apagar, resolver); quem muda é o bot, que confirma em até 1 minuto.
+const TIPOS = { todas: 'Todas', pendencia: 'Pendências', preferencia: 'Preferências', decisao: 'Decisões', anotacao: 'Anotações', arquivadas: 'Arquivadas' };
+const NOME_TIPO = { pendencia: 'Pendência', preferencia: 'Preferência', decisao: 'Decisão', anotacao: 'Anotação' };
+let memorias = [], filtro = 'todas', memIniciada = false;
+$('mem-tipos').innerHTML = Object.entries(TIPOS).map(([k, v]) => `<button type="button" data-t="${k}" class="${k === filtro ? 'on' : ''}">${v}</button>`).join('');
+$('mem-tipos').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return; filtro = b.dataset.t;
+  [...$('mem-tipos').children].forEach(x => x.classList.toggle('on', x === b)); desenharMemoria();
+};
+$('mem-busca').oninput = () => desenharMemoria();
+async function carregarMemoria() {
+  const { data, error } = await sb.from('memorias').select('*').order('id', { ascending: false });
+  if (error) { $('mem-lista').innerHTML = `<li class="sub">Não carregou: ${esc(error.message)}</li>`; return; }
+  memorias = data; desenharMemoria();
+}
+function desenharMemoria() {
+  const q = $('mem-busca').value.trim().toLowerCase();
+  const ativas = memorias.filter(m => !m.arquivada);
+  $('mem-total').textContent = `${ativas.length} ativa${ativas.length === 1 ? '' : 's'}`;
+  const vis = memorias.filter(m => (filtro === 'arquivadas' ? m.arquivada : !m.arquivada && (filtro === 'todas' || m.tipo === filtro)))
+    .filter(m => !q || m.texto.toLowerCase().includes(q));
+  const data = s => s ? new Date(s).toLocaleDateString('pt-BR') : '';
+  $('mem-lista').innerHTML = vis.length ? vis.map(m => `<li>
+    <div class="meio"><div style="white-space:normal"><span class="tag ${esc(m.tipo)}">${esc(NOME_TIPO[m.tipo] ?? m.tipo)}</span>${esc(m.texto)}</div>
+      <div class="det">${m.painel_pediu ? 'Esperando o bot...' : m.concluida_em ? 'Resolvida em ' + data(m.concluida_em) : m.criada_em ? 'Desde ' + data(m.criada_em) : ''}</div></div>
+    <div class="mem-acoes">${m.arquivada ? '' : `${m.tipo === 'pendencia' ? `<button data-id="${m.id}" data-a="resolver" ${m.painel_pediu ? 'disabled' : ''}>Resolvi</button>` : ''}
+      <button data-id="${m.id}" data-a="apagar" ${m.painel_pediu ? 'disabled' : ''} aria-label="Apagar">Apagar</button>`}</div></li>`).join('')
+    : `<li class="sub">${memorias.length ? 'Nada aqui.' : 'O assistente ainda não guardou nada. Peça no WhatsApp: "lembra que..."'}</li>`;
+}
+$('mem-lista').onclick = async e => {
+  const b = e.target.closest('button[data-a]'); if (!b) return;
+  const m = memorias.find(x => x.id === +b.dataset.id);
+  if (b.dataset.a === 'apagar' && !confirm(`Apagar da memória do assistente?\n\n${m.texto}`)) return;
+  b.disabled = true;
+  const { error } = await sb.rpc('painel_memoria', { p_id: m.id, p_acao: b.dataset.a });
+  if (error) { alert('Não deu certo: ' + error.message); b.disabled = false; return; }
+  m.painel_pediu = b.dataset.a; desenharMemoria();
+};
+function mostrarVista(v, link) {
+  $('vista-dinheiro').hidden = v === 'memoria'; $('vista-memoria').hidden = v !== 'memoria'; $('abrir').hidden = v === 'memoria';
+  if (v !== 'memoria' && cats.length) desenhar(); // os gráficos precisam da largura da tela visível
+  const alvo = link ?? document.querySelector(v === 'memoria' ? 'nav.baixo a[data-vista]' : 'nav.baixo a');
+  document.querySelectorAll('nav.baixo a').forEach(a => a.classList.toggle('ativo', a === alvo));
+  if (v === 'memoria' && !memIniciada) {
+    memIniciada = true; carregarMemoria();
+    sb.channel('memorias').on('postgres_changes', { event: '*', schema: 'public', table: 'memorias' }, () => carregarMemoria()).subscribe();
+  }
+}
+document.querySelector('nav.baixo').addEventListener('click', e => {
+  const a = e.target.closest('a'); if (!a) return;
+  if (a.dataset.vista === 'memoria') { e.preventDefault(); history.replaceState(null, '', '#memoria'); mostrarVista('memoria', a); window.scrollTo(0, 0); }
+  else mostrarVista('dinheiro', a);
+});

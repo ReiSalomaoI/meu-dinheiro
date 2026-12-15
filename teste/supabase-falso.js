@@ -6,7 +6,12 @@ const cats = [['Mercado', 900], ['Casa e contas', 1250], ['Comer fora', 400], ['
   .map(([nome, meta], i) => ({ id: id(), nome, meta, ordem: i }));
 const c = nome => cats.find(x => x.nome === nome).id;
 const L = (dm, d, descricao, cat, valor, forma, origem, extra = {}) => ({ id: id(), data: dia(dm, d), descricao, categoria_id: cat && c(cat), valor, forma, origem, tipo: 'despesa', criado_em: new Date(Date.now() - n * 1000).toISOString(), ...extra });
-const banco = { categorias: cats, lancamentos: [
+const memorias = [
+  { id: 3, tipo: 'pendencia', texto: 'Ver o orçamento do carro', criada_em: new Date().toISOString(), arquivada: false, painel_pediu: null },
+  { id: 2, tipo: 'preferencia', texto: 'Prefere visual escuro <b>teste</b>', criada_em: new Date().toISOString(), arquivada: false, painel_pediu: null },
+  { id: 1, tipo: 'anotacao', texto: 'Mínimo da guitarra é 920', criada_em: new Date().toISOString(), concluida_em: new Date().toISOString(), arquivada: true, painel_pediu: null },
+];
+const banco = { memorias, categorias: cats, lancamentos: [
   { ...L(0, 5, 'Salário', null, 5150, 'pix', 'painel'), tipo: 'receita', categoria_id: null },
   L(0, 1, 'Aluguel', 'Casa e contas', 850, 'pix', 'painel'), L(0, 2, 'Mercado do mês', 'Mercado', 412.35, 'credito', 'whatsapp_foto'),
   L(0, 3, 'Dízimo', 'Igreja', 520, 'pix', 'whatsapp_texto'), L(0, 5, 'Gasolina', 'Transporte', 150, 'credito', 'whatsapp_audio'),
@@ -43,6 +48,7 @@ export function createClient() {
   return {
     auth: { onAuthStateChange(fn) { setTimeout(() => fn('SIGNED_IN', { user: { id: 'u' } })); }, signOut() {}, signInWithOtp() {} },
     from: consulta,
-    channel() { const ch = { on(_t, _f, fn) { ouvintes.push(fn); return ch; }, subscribe(fn) { fn('SUBSCRIBED'); return ch; } }; return ch; },
+    rpc(nome, a) { const m = banco.memorias.find(x => x.id === a.p_id); if (m) m.painel_pediu = a.p_acao; return Promise.resolve({ data: null, error: m ? null : { message: 'não achei' } }); },
+    channel() { const ch = { on(_t, _f, fn) { ouvintes.push(fn); return ch; }, subscribe(fn) { fn?.('SUBSCRIBED'); return ch; } }; return ch; },
   };
 }
