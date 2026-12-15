@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Meu Dinheiro</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f9; --surface: #ffffff; --surface-2: #f2f2f2;
+    --ink: #191919; --ink-2: #666666; --grid: #e7e7e7; --axis: #c2c2c2;
+    --border: rgba(11,11,11,0.10);
+    --series-1: #257de0; --series-1-soft: rgba(37,125,224,0.12);
+    --ref: #9c9c9c; --good-text: #006c10;
+    --good: #0aac23; --warning: #fbb315; --critical: #dc3c3d;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+      color-scheme: dark;
+      --page: #0b0b0b; --surface: #191919; --surface-2: #232323;
+      --ink: #efefef; --ink-2: #9c9c9c; --grid: #303030; --axis: #474747;
+      --border: rgba(255,255,255,0.10);
+      --series-1: #338ced; --series-1-soft: rgba(51,140,237,0.16);
+      --ref: #6b6b6b; --good-text: #53c556;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface: #191919; --surface-2: #232323;
+    --ink: #efefef; --ink-2: #9c9c9c; --grid: #303030; --axis: #474747;
+    --border: rgba(255,255,255,0.10);
+    --series-1: #338ced; --series-1-soft: rgba(51,140,237,0.16);
+    --ref: #6b6b6b; --good-text: #53c556;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink);
+    font: 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; padding-bottom: 160px; }
+  button, input, select { font: inherit; color: inherit; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 16px; }
+
+  .aviso { background: var(--surface-2); color: var(--ink-2); font-size: 13px; text-align: center; padding: 6px 12px; }
+  header { display: flex; align-items: center; gap: 12px; padding: 16px 0 8px; }
+  header h1 { font-size: 20px; margin: 0; flex: 1; }
+  .mes { display: flex; align-items: center; gap: 4px; color: var(--ink-2); font-size: 14px; }
+  .icone { width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--surface); display: grid; place-items: center; cursor: pointer; }
+  .vivo { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); }
+  .vivo i { width: 8px; height: 8px; border-radius: 50%; background: var(--good); animation: pulso 2s infinite; }
+  @keyframes pulso { 0%,100% { opacity: 1 } 50% { opacity: .35 } }
+
+  .grade { display: grid; gap: 12px; grid-template-columns: 1fr; }
+  @media (min-width: 860px) {
+    .grade { grid-template-columns: 1fr 1fr; }
+    .largo { grid-column: 1 / -1; }
+  }
+  .cartao { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px; position: relative; }
+  .cartao h2 { font-size: 15px; margin: 0 0 2px; }
+  .sub { color: var(--ink-2); font-size: 13px; margin: 0 0 12px; }
+  .topo { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .link { background: none; border: 0; color: var(--series-1); cursor: pointer; padding: 0; font-size: 13px; }
+
+  .heroi .rotulo { color: var(--ink-2); font-size: 13px; }
+  .heroi .valor { font-size: 34px; font-weight: 700; letter-spacing: -0.5px; margin: 2px 0 10px; }
+  .trilho { height: 10px; border-radius: 5px; background: var(--grid); overflow: hidden; }
+  .trilho b { display: block; height: 100%; border-radius: 5px; background: var(--series-1); transition: width .6s ease; }
+  .heroi .rodape { display: flex; justify-content: space-between; color: var(--ink-2); font-size: 13px; margin-top: 6px; }
+  .blocos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+  .bloco { background: var(--surface-2); border-radius: 12px; padding: 10px; }
+  .bloco span { display: block; color: var(--ink-2); font-size: 12px; }
+  .bloco strong { font-size: 16px; }
+  .positivo { color: var(--good-text); }
+
+  .graf { position: relative; }
+  .graf svg { display: block; width: 100%; overflow: visible; touch-action: pan-y; }
+  .dica { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 8px 10px; font-size: 13px; box-shadow: 0 4px 16px rgba(0,0,0,.18);
+    white-space: nowrap; opacity: 0; transition: opacity .1s; z-index: 2; }
+  .dica .linha { display: flex; align-items: center; gap: 6px; }
+  .dica .marca { width: 10px; height: 2px; border-radius: 1px; }
+  table.dados { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; margin-top: 8px; }
+  table.dados th, table.dados td { text-align: right; padding: 4px 6px; border-bottom: 1px solid var(--grid); }
+  table.dados th:first-child, table.dados td:first-child { text-align: left; }
+  .rolagem { max-height: 220px; overflow: auto; }
+
+  .categoria { padding: 8px 0; border-top: 1px solid var(--grid); }
+  .categoria:first-of-type { border-top: 0; }
+  .categoria .topo { font-size: 14px; }
+  .categoria .num { color: var(--ink-2); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .categoria .trilho { height: 8px; margin-top: 6px; }
+  .estado { font-size: 12px; margin-top: 4px; display: flex; align-items: center; gap: 4px; }
+  .estado svg { flex: none; }
+
+  .lista { list-style: none; margin: 0; padding: 0; }
+  .lista li { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--grid); }
+  .lista li:first-child { border-top: 0; }
+  .inicial { width: 36px; height: 36px; border-radius: 10px; background: var(--surface-2); display: grid; place-items: center;
+    font-weight: 600; color: var(--ink-2); flex: none; }
+  .lista .meio { flex: 1; min-width: 0; }
+  .lista .desc { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lista .det { color: var(--ink-2); font-size: 12px; }
+  .lista .preco { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .novo { animation: chegou 2.4s ease; }
+  @keyframes chegou { 0% { background: var(--series-1-soft); } 100% { background: transparent; } }
+  .selo { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 6px; background: var(--series-1-soft); color: var(--series-1); margin-left: 4px; }
+
+  .fatura .valor { font-size: 26px; font-weight: 700; }
+
+  nav.baixo { position: fixed; left: 0; right: 0; bottom: 0; background: var(--surface); border-top: 1px solid var(--border);
+    display: flex; justify-content: space-around; padding: 8px 0 calc(8px + env(safe-area-inset-bottom)); z-index: 5; }
+  nav.baixo a { color: var(--ink-2); text-decoration: none; font-size: 11px; display: grid; justify-items: center; gap: 2px; }
+  nav.baixo a.ativo { color: var(--series-1); }
+  .mais { position: fixed; right: 20px; bottom: 84px; width: 56px; height: 56px; border-radius: 18px; border: 0;
+    background: var(--series-1); color: #fff; font-size: 28px; cursor: pointer; box-shadow: 0 6px 20px rgba(0,0,0,.25); z-index: 6; }
+
+  .fundo { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none; z-index: 9; }
+  .folha { position: fixed; left: 0; right: 0; bottom: 0; max-width: 520px; margin: 0 auto; background: var(--surface);
+    border-radius: 20px 20px 0 0; padding: 20px 16px calc(20px + env(safe-area-inset-bottom)); display: none; z-index: 10; }
+  .aberta .fundo, .aberta .folha { display: block; }
+  .folha h2 { margin: 0 0 12px; font-size: 18px; }
+  .folha label { display: block; font-size: 13px; color: var(--ink-2); margin: 10px 0 4px; }
+  .folha input, .folha select { width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); }
+  .folha .valor-in { font-size: 24px; font-weight: 700; }
+  .pilulas { display: flex; gap: 6px; flex-wrap: wrap; }
+  .pilulas button { border: 1px solid var(--border); background: var(--surface-2); border-radius: 999px; padding: 6px 12px; cursor: pointer; }
+  .pilulas button.on { background: var(--series-1); color: #fff; border-color: transparent; }
+  .salvar { width: 100%; margin-top: 16px; padding: 14px; border: 0; border-radius: 14px; background: var(--series-1); color: #fff; font-weight: 600; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="aviso">Demonstração com dados inventados. O painel de verdade é o index.html.</div>
+<div class="wrap">
+  <header>
+    <h1>Meu Dinheiro</h1>
+    <span class="vivo" title="Atualiza sozinho quando chega um gasto"><i></i>ao vivo</span>
+    <button class="icone" id="tema" aria-label="Trocar tema claro ou escuro">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+    </button>
+  </header>
+  <div class="mes" style="margin-bottom:12px">
+    <button class="icone" aria-label="Mês anterior">‹</button>
+    <strong style="color:var(--ink);padding:0 6px">Dezembro de 2026</strong>
+    <button class="icone" aria-label="Próximo mês">›</button>
+  </div>
+
+  <div class="grade">
+    <section class="cartao heroi">
+      <div class="rotulo">Gasto no mês</div>
+      <div class="valor" id="gasto">R$ 0,00</div>
+      <div class="trilho"><b id="barra-orc"></b></div>
+      <div class="rodape"><span id="orc-txt"></span><span id="orc-pct"></span></div>
+      <div class="blocos">
+        <div class="bloco"><span>Entrou</span><strong id="entrou"></strong></div>
+        <div class="bloco"><span>Sobra</span><strong id="sobra" class="positivo"></strong></div>
+        <div class="bloco"><span>Por dia, até o fim</span><strong id="pordia"></strong></div>
+      </div>
+    </section>
+
+    <section class="cartao">
+      <div class="topo"><h2>Gasto acumulado no mês</h2><button class="link" id="ver-tabela">Ver como tabela</button></div>
+      <p class="sub">Dezembro comparado com novembro</p>
+      <div class="graf" id="graf-dia"><svg></svg><div class="dica"></div></div>
+      <div id="tabela-dia" hidden></div>
+    </section>
+
+    <section class="cartao">
+      <h2>Metas por categoria</h2>
+      <p class="sub">Quanto já foi de cada meta do mês</p>
+      <div id="categorias"></div>
+    </section>
+
+    <section class="cartao">
+      <div class="topo"><h2>Últimos lançamentos</h2><button class="link">Ver todos</button></div>
+      <p class="sub">Pelo WhatsApp, pela fatura ou pelo botão +</p>
+      <ul class="lista" id="lista"></ul>
+    </section>
+
+    <section class="cartao fatura">
+      <h2>Cartão de crédito</h2>
+      <p class="sub">Fatura de dezembro · fecha dia 20 · vence dia 27</p>
+      <div class="valor" id="fatura"></div>
+      <p class="sub" style="margin:4px 0 14px">Parcelas que já estão marcadas para os próximos meses:</p>
+      <div class="graf" id="graf-parc"><svg></svg><div class="dica"></div></div>
+    </section>
+  </div>
+</div>
+
+<button class="mais" id="abrir" aria-label="Lançar gasto">+</button>
+<nav class="baixo">
+  <a class="ativo" href="#"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Início</a>
+  <a href="#"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Lançamentos</a>
+  <a href="#"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>Cartão</a>
+  <a href="#"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg>Metas</a>
+</nav>
+
+<div id="form-area">
+  <div class="fundo" id="fundo"></div>
+  <form class="folha" id="folha">
+    <h2>Lançar gasto</h2>
+    <label for="f-valor">Valor</label>
+    <input id="f-valor" class="valor-in" inputmode="decimal" placeholder="R$ 0,00" required>
+    <label for="f-desc">O que foi</label>
+    <input id="f-desc" placeholder="Ex.: mercado, gasolina" required>
+    <label for="f-cat">Categoria</label>
+    <select id="f-cat"></select>
+    <label>Como pagou</label>
+    <div class="pilulas" id="f-forma"></div>
+    <div id="f-parc-area" hidden>
+      <label for="f-parc">Parcelas</label>
+      <select id="f-parc"></select>
+    </div>
+    <button class="salvar">Salvar</button>
+  </form>
+</div>
+
+<script>
+const brl = v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const curto = v => v >= 1000 ? 'R$ ' + (v / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' mil' : 'R$ ' + Math.round(v);
+const HOJE = 14, DIAS = 31, ENTROU = 5150;
+
+const METAS = { 'Mercado': 900, 'Casa e contas': 1250, 'Comer fora': 400, 'Transporte': 380,
+  'Igreja': 520, 'Saúde': 220, 'Lazer': 250, 'Assinaturas': 130 };
+const FORMAS = ['Pix', 'Débito', 'Crédito', 'Dinheiro'];
+const ORIGEM = { texto: 'WhatsApp, texto', audio: 'WhatsApp, áudio', foto: 'WhatsApp, foto da nota', fatura: 'Fatura importada', painel: 'Pelo painel' };
+
+let lanc = [
+  [1,'Aluguel','Casa e contas',850,'Pix','painel'], [2,'Mercado do mês','Mercado',412.35,'Crédito','foto'],
+  [2,'Uber','Transporte',23.9,'Crédito','fatura'], [3,'Dízimo','Igreja',480,'Pix','texto'],
+  [3,'Conta de luz','Casa e contas',187.42,'Pix','foto'], [4,'Spotify','Assinaturas',21.9,'Crédito','fatura'],
+  [5,'Almoço','Comer fora',38,'Débito','audio'], [5,'Gasolina','Transporte',150,'Crédito','texto'],
+  [6,'Farmácia','Saúde',64.8,'Crédito','foto'], [7,'Pizza','Comer fora',89.9,'Crédito','audio'],
+  [8,'Padaria','Mercado',18.5,'Dinheiro','texto'], [8,'Internet','Casa e contas',109.99,'Débito','fatura'],
+  [9,'Netflix','Assinaturas',44.9,'Crédito','fatura'], [10,'Cinema','Lazer',72,'Crédito','audio'],
+  [10,'Oferta','Igreja',40,'Pix','texto'], [11,'Hortifruti','Mercado',57.3,'Pix','foto'],
+  [11,'Tênis (2/5)','Lazer',119.8,'Crédito','fatura'], [12,'Lanche','Comer fora',32,'Pix','audio'],
+  [12,'Estacionamento','Transporte',15,'Pix','texto'], [13,'Mercado','Mercado',236.75,'Crédito','foto'],
+  [13,'Açaí','Comer fora',26,'Pix','audio'], [14,'Água','Casa e contas',96.3,'Pix','foto'],
+  [14,'Uber','Transporte',31.4,'Crédito','texto'],
+].map(([dia, desc, cat, valor, forma, origem], i) => ({ id: i, dia, desc, cat, valor, forma, origem }));
+
+// novembro: gasto por dia inventado, sempre igual (semente fixa)
+let s = 7; const rnd = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+const NOV = Array.from({ length: 30 }, (_, i) => (i === 0 ? 850 : i === 2 ? 480 : 0) + Math.round(rnd() * rnd() * 190));
+
+const total = () => lanc.reduce((t, l) => t + l.valor, 0);
+const orcamento = Object.values(METAS).reduce((a, b) => a + b, 0);
+
+function acumulado(diarios) { let t = 0; return diarios.map(v => (t += v)); }
+function porDiaDez() { const d = Array(HOJE).fill(0); lanc.forEach(l => d[l.dia - 1] += l.valor); return d; }
+
+// ---------- números do topo ----------
+function topo() {
+  const g = total(), pct = g / orcamento;
+  document.getElementById('gasto').textContent = brl(g);
+  document.getElementById('barra-orc').style.width = Math.min(pct, 1) * 100 + '%';
+  document.getElementById('orc-txt').textContent = 'Meta do mês: ' + brl(orcamento);
+  document.getElementById('orc-pct').textContent = Math.round(pct * 100) + '% usado';
+  document.getElementById('entrou').textContent = curto(ENTROU);
+  document.getElementById('sobra').textContent = curto(ENTROU - g);
+  document.getElementById('pordia').textContent = curto(Math.max(orcamento - g, 0) / (DIAS - HOJE + 1));
+}
+
+// ---------- gráfico de linha ----------
+function linha() {
+  const caixa = document.getElementById('graf-dia'), svg = caixa.querySelector('svg'), dica = caixa.querySelector('.dica');
+  const W = caixa.clientWidth, H = 210, m = { l: 48, r: 76, t: 10, b: 24 };
+  const dez = acumulado(porDiaDez()), nov = acumulado(NOV);
+  const topoY = Math.ceil(Math.max(nov[29], dez[HOJE - 1], orcamento) / 4 / 500) * 500 * 4;
+  const x = d => m.l + (d - 1) / (DIAS - 1) * (W - m.l - m.r);
+  const y = v => m.t + (1 - v / topoY) * (H - m.t - m.b);
+  const caminho = arr => arr.map((v, i) => (i ? 'L' : 'M') + x(i + 1).toFixed(1) + ',' + y(v).toFixed(1)).join('');
+  let h = '';
+  for (let v = 0; v <= topoY; v += topoY / 4) {
+    h += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="${v ? 'var(--grid)' : 'var(--axis)'}"/>`;
+    h += `<text x="${m.l - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--ink-2)">${curto(v)}</text>`;
+  }
+  [1, 8, 15, 22, 29].forEach(d => h += `<text x="${x(d)}" y="${H - 6}" text-anchor="middle" font-size="11" fill="var(--ink-2)">dia ${d}</text>`);
+  h += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(orcamento)}" y2="${y(orcamento)}" stroke="var(--ink-2)" stroke-dasharray="4 4"/>`;
+  h += `<text x="${W - m.r + 6}" y="${y(orcamento) + 4}" font-size="11" fill="var(--ink-2)">Meta</text>`;
+  h += `<path d="${caminho(nov)}" fill="none" stroke="var(--ref)" stroke-width="2" stroke-linejoin="round"/>`;
+  h += `<path d="${caminho(dez)}L${x(HOJE)},${y(0)}L${x(1)},${y(0)}Z" fill="var(--series-1-soft)"/>`;
+  h += `<path d="${caminho(dez)}" fill="none" stroke="var(--series-1)" stroke-width="2" stroke-linejoin="round"/>`;
+  h += `<circle cx="${x(HOJE)}" cy="${y(dez[HOJE - 1])}" r="4.5" fill="var(--series-1)" stroke="var(--surface)" stroke-width="2"/>`;
+  const yN = y(nov[29]), yD = y(dez[HOJE - 1]);
+  h += `<text x="${W - m.r + 6}" y="${yN + 4}" font-size="11" fill="var(--ink-2)">Novembro</text>`;
+  h += `<text x="${x(HOJE) + 8}" y="${yD - 8}" font-size="11" font-weight="600" fill="var(--ink)">Dezembro</text>`;
+  h += `<g id="mira" visibility="hidden"><line y1="${m.t}" y2="${H - m.b}" stroke="var(--axis)"/>
+        <circle r="4.5" fill="var(--ref)" stroke="var(--surface)" stroke-width="2"/><circle r="4.5" fill="var(--series-1)" stroke="var(--surface)" stroke-width="2"/></g>`;
+  h += `<rect x="${m.l}" y="0" width="${W - m.l - m.r}" height="${H}" fill="transparent" id="alvo"/>`;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H); svg.innerHTML = h;
+
+  const mira = svg.querySelector('#mira'), [ln, cN, cD] = mira.children;
+  const mover = ev => {
+    const r = svg.getBoundingClientRect(), px = ev.clientX - r.left;
+    const d = Math.max(1, Math.min(30, Math.round((px - m.l) / (W - m.l - m.r) * (DIAS - 1) + 1)));
+    const X = x(d); mira.setAttribute('visibility', 'visible');
+    ln.setAttribute('x1', X); ln.setAttribute('x2', X);
+    cN.setAttribute('cx', X); cN.setAttribute('cy', y(nov[d - 1]));
+    const temDez = d <= HOJE; cD.setAttribute('visibility', temDez ? 'visible' : 'hidden');
+    if (temDez) { cD.setAttribute('cx', X); cD.setAttribute('cy', y(dez[d - 1])); }
+    dica.innerHTML = `<strong>Dia ${d}</strong>` +
+      (temDez ? `<div class="linha"><span class="marca" style="background:var(--series-1)"></span>Dezembro: ${brl(dez[d - 1])}</div>` : '') +
+      `<div class="linha"><span class="marca" style="background:var(--ref)"></span>Novembro: ${brl(nov[d - 1])}</div>`;
+    dica.style.opacity = 1;
+    const dw = dica.offsetWidth; dica.style.left = Math.min(Math.max(X - dw / 2, 0), W - dw) + 'px'; dica.style.top = '-6px';
+  };
+  const sair = () => { mira.setAttribute('visibility', 'hidden'); dica.style.opacity = 0; };
+  const alvo = svg.querySelector('#alvo');
+  alvo.addEventListener('pointermove', mover); alvo.addEventListener('pointerdown', mover); alvo.addEventListener('pointerleave', sair);
+
+  const tab = document.getElementById('tabela-dia');
+  tab.innerHTML = '<div class="rolagem"><table class="dados"><tr><th>Dia</th><th>Dezembro</th><th>Novembro</th></tr>' +
+    nov.map((v, i) => `<tr><td>${i + 1}</td><td>${i < HOJE ? brl(dez[i]) : '–'}</td><td>${brl(v)}</td></tr>`).join('') + '</table></div>';
+}
+document.getElementById('ver-tabela').onclick = e => {
+  const t = document.getElementById('tabela-dia'); t.hidden = !t.hidden;
+  e.target.textContent = t.hidden ? 'Ver como tabela' : 'Ver gráfico só';
+};
+
+// ---------- metas por categoria ----------
+const ICONE_ALERTA = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 3l10 18H2z"/><path d="M12 10v4M12 17.5v.5"/></svg>';
+const ICONE_OK = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12l5 5 9-10"/></svg>';
+function categorias() {
+  const gasto = {}; lanc.forEach(l => gasto[l.cat] = (gasto[l.cat] || 0) + l.valor);
+  const linhas = Object.entries(METAS).map(([cat, meta]) => ({ cat, meta, g: gasto[cat] || 0 }))
+    .sort((a, b) => b.g / b.meta - a.g / a.meta);
+  document.getElementById('categorias').innerHTML = linhas.map(({ cat, meta, g }) => {
+    const p = g / meta;
+    const cor = p > 1 ? 'var(--critical)' : p >= 0.85 ? 'var(--warning)' : 'var(--series-1)';
+    const estado = Math.abs(p - 1) < 0.005 ? `<div class="estado" style="color:var(--ink-2)"><span style="color:var(--warning)">${ICONE_ALERTA}</span>Chegou na meta: o que gastar agora passa dela</div>`
+      : p > 1 ? `<div class="estado" style="color:var(--critical)">${ICONE_ALERTA}Passou ${brl(g - meta)} da meta</div>`
+      : p >= 0.85 ? `<div class="estado" style="color:var(--ink-2)"><span style="color:var(--warning)">${ICONE_ALERTA}</span>Perto do limite: faltam ${brl(meta - g)}</div>`
+      : p < 0.4 ? `<div class="estado" style="color:var(--ink-2)"><span style="color:var(--good)">${ICONE_OK}</span>Tranquilo</div>` : '';
+    return `<div class="categoria" title="${cat}: ${brl(g)} de ${brl(meta)}">
+      <div class="topo"><span>${cat}</span><span class="num">${brl(g)} de ${curto(meta)} · ${Math.round(p * 100)}%</span></div>
+      <div class="trilho"><b style="width:${Math.min(p, 1) * 100}%;background:${cor}"></b></div>${estado}</div>`;
+  }).join('');
+}
+
+// ---------- lista ----------
+function lista(novoId) {
+  const ult = [...lanc].sort((a, b) => b.dia - a.dia || b.id - a.id).slice(0, 7);
+  document.getElementById('lista').innerHTML = ult.map(l => `
+    <li class="${l.id === novoId ? 'novo' : ''}">
+      <div class="inicial">${l.cat[0]}</div>
+      <div class="meio"><div class="desc">${l.desc}${l.id === novoId ? '<span class="selo">agora</span>' : ''}</div>
+        <div class="det">${l.dia === HOJE ? 'Hoje' : 'Dia ' + l.dia} · ${l.cat} · ${l.forma} · ${ORIGEM[l.origem]}</div></div>
+      <div class="preco">${brl(l.valor)}</div>
+    </li>`).join('');
+}
+
+// ---------- cartão e parcelas ----------
+const PARC = [['jan', 640], ['fev', 520], ['mar', 410], ['abr', 260], ['mai', 260], ['jun', 130]];
+function cartao() {
+  document.getElementById('fatura').textContent = brl(lanc.filter(l => l.forma === 'Crédito').reduce((t, l) => t + l.valor, 0));
+  const caixa = document.getElementById('graf-parc'), svg = caixa.querySelector('svg'), dica = caixa.querySelector('.dica');
+  const W = caixa.clientWidth, H = 150, m = { l: 8, r: 8, t: 22, b: 22 }, n = PARC.length;
+  const passo = (W - m.l - m.r) / n, larg = Math.min(44, passo * 0.6), max = 700;
+  const y = v => m.t + (1 - v / max) * (H - m.t - m.b);
+  let h = `<line x1="${m.l}" x2="${W - m.r}" y1="${y(0)}" y2="${y(0)}" stroke="var(--axis)"/>`;
+  PARC.forEach(([mes, v], i) => {
+    const cx = m.l + passo * (i + 0.5), x0 = cx - larg / 2, y0 = y(v), alt = y(0) - y0, r = 4;
+    h += `<path d="M${x0},${y(0)}V${y0 + r}Q${x0},${y0} ${x0 + r},${y0}H${x0 + larg - r}Q${x0 + larg},${y0} ${x0 + larg},${y0 + r}V${y(0)}Z" fill="var(--series-1)"/>`;
+    if (i === 0) h += `<text x="${cx}" y="${y0 - 6}" text-anchor="middle" font-size="11" fill="var(--ink)">${curto(v)}</text>`;
+    h += `<text x="${cx}" y="${H - 6}" text-anchor="middle" font-size="11" fill="var(--ink-2)">${mes}</text>`;
+    h += `<rect x="${cx - passo / 2}" y="0" width="${passo}" height="${H}" fill="transparent" data-i="${i}"/>`;
+  });
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H); svg.innerHTML = h;
+  svg.querySelectorAll('rect[data-i]').forEach(r => {
+    const mostrar = () => {
+      const [mes, v] = PARC[r.dataset.i]; dica.innerHTML = `<strong>${mes}/2027</strong><br>Parcelas: ${brl(v)}`;
+      dica.style.opacity = 1; const cx = m.l + passo * (+r.dataset.i + 0.5), dw = dica.offsetWidth;
+      dica.style.left = Math.min(Math.max(cx - dw / 2, 0), W - dw) + 'px'; dica.style.top = '-30px';
+    };
+    r.addEventListener('pointerenter', mostrar); r.addEventListener('pointerdown', mostrar);
+    r.addEventListener('pointerleave', () => dica.style.opacity = 0);
+  });
+}
+
+function tudo(novoId) { topo(); linha(); categorias(); lista(novoId); cartao(); }
+tudo();
+let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => tudo(), 150); });
+
+// ---------- "ao vivo": simula um gasto chegando pelo WhatsApp ----------
+const CHEGANDO = [['Café','Comer fora',9.5,'Pix','audio'], ['Pão','Mercado',12.4,'Dinheiro','texto'],
+  ['Remédio','Saúde',28.9,'Crédito','foto'], ['Uber','Transporte',19.7,'Crédito','texto'], ['Sorvete','Lazer',16,'Pix','audio']];
+let k = 0;
+function chegar(desc, cat, valor, forma, origem) {
+  const id = lanc.length; lanc.push({ id, dia: HOJE, desc, cat, valor, forma, origem }); tudo(id);
+}
+setInterval(() => { if (k < CHEGANDO.length) chegar(...CHEGANDO[k++]); }, 20000);
+
+// ---------- tema ----------
+document.getElementById('tema').onclick = () => {
+  const r = document.documentElement, escuro = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  r.dataset.theme = escuro ? 'light' : 'dark'; tudo();
+};
+
+// ---------- formulário ----------
+const area = document.getElementById('form-area'), fCat = document.getElementById('f-cat'), fForma = document.getElementById('f-forma');
+fCat.innerHTML = Object.keys(METAS).map(c => `<option>${c}</option>`).join('');
+document.getElementById('f-parc').innerHTML = Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}">${i ? (i + 1) + 'x' : 'À vista'}</option>`).join('');
+let forma = 'Pix';
+fForma.innerHTML = FORMAS.map(f => `<button type="button" class="${f === forma ? 'on' : ''}">${f}</button>`).join('');
+fForma.onclick = e => {
+  if (e.target.tagName !== 'BUTTON') return; forma = e.target.textContent;
+  [...fForma.children].forEach(b => b.classList.toggle('on', b === e.target));
+  document.getElementById('f-parc-area').hidden = forma !== 'Crédito';
+};
+document.getElementById('abrir').onclick = () => { area.classList.add('aberta'); document.getElementById('f-valor').focus(); };
+document.getElementById('fundo').onclick = () => area.classList.remove('aberta');
+document.getElementById('folha').onsubmit = e => {
+  e.preventDefault();
+  const valor = parseFloat(document.getElementById('f-valor').value.replace(/[^\d,.]/g, '').replace(/\./g, '').replace(',', '.'));
+  if (!(valor > 0)) return;
+  const parc = forma === 'Crédito' ? +document.getElementById('f-parc').value : 1;
+  const desc = document.getElementById('f-desc').value.trim() + (parc > 1 ? ` (1/${parc})` : '');
+  chegar(desc, fCat.value, parc > 1 ? Math.round(valor / parc * 100) / 100 : valor, forma, 'painel');
+  e.target.reset(); area.classList.remove('aberta');
+};
+</script>
+</body>
+</html>
