@@ -10,7 +10,7 @@ const pad = n => String(n).padStart(2, '0');
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const diasNo = (a, m) => new Date(a, m + 1, 0).getDate();
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
-const FORMAS = { pix: 'Pix', debito: 'Débito', credito: 'Crédito', dinheiro: 'Dinheiro', boleto: 'Boleto', outro: 'Outro' };
+const FORMAS = { pix: 'Pix', debito: 'Débito', credito: 'Crédito', dinheiro: 'Dinheiro', boleto: 'Boleto', vale_refeicao: 'Vale-refeição', vale_alimentacao: 'Vale-alimentação', outro: 'Outro' };
 const ORIGEM = { whatsapp_texto: 'WhatsApp, texto', whatsapp_audio: 'WhatsApp, áudio', whatsapp_foto: 'WhatsApp, foto da nota', fatura: 'Fatura importada', painel: 'Pelo painel' };
 
 const hoje = new Date();
@@ -264,7 +264,7 @@ function parseValor(s) {
 }
 const area = $('form-area');
 let tipo = 'despesa', forma = 'pix';
-$('f-forma').innerHTML = ['pix', 'debito', 'credito', 'dinheiro'].map(f => `<button type="button" data-f="${f}" class="${f === forma ? 'on' : ''}">${FORMAS[f]}</button>`).join('');
+$('f-forma').innerHTML = ['pix', 'debito', 'credito', 'dinheiro', 'vale_refeicao', 'vale_alimentacao'].map(f => `<button type="button" data-f="${f}" class="${f === forma ? 'on' : ''}">${FORMAS[f]}</button>`).join('');
 $('f-parc').innerHTML = Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}">${i ? (i + 1) + 'x' : 'À vista'}</option>`).join('');
 $('f-forma').onclick = e => {
   const b = e.target.closest('button'); if (!b) return; forma = b.dataset.f;
