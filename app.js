@@ -386,9 +386,17 @@ function desenharPonto(m) {
   s.textContent = saldoTxt(m.saldo); s.className = 'valor' + (m.saldo > 0 ? ' positivo' : m.saldo < 0 ? ' negativo' : '');
   $('ponto-trab').textContent = dur(m.trabalhado); $('ponto-prev').textContent = dur(m.previsto);
   $('ponto-pend').textContent = m.incompletos; $('ponto-pend').className = m.incompletos ? 'negativo' : '';
-  const j = m.jornada ?? {}, dias = Object.keys(j).sort();
-  $('ponto-jornada').innerHTML = dias.map(k => `<span>${NOME_DIA[k]}</span><b>${dur(j[k])}</b>`).join('')
-    + `<span>Almoço</span><b>${m.almoco} min (descontado)</b><span>Tolerância</span><b>até ${m.tolerancia} min por dia</b>`;
+  const h = m.horario, hm = (t) => t.replace(':', 'h');
+  if (h) { // horário da empresa: entrada até X conta como completa; saída perto do horário também
+    const sq = h.dias['1'], sx = h.dias['5'];
+    $('ponto-jornada').innerHTML = `<span>Seg a qui</span><b>${hm(sq[0])} às ${hm(sq[1])}</b><span>Sexta</span><b>${hm(sx[0])} às ${hm(sx[1])}</b>`
+      + `<span>Almoço</span><b>${m.almoco} min (descontado)</b><span>Entrada</span><b>até ${hm(h.entrada_ate)} conta como jornada completa</b>`
+      + `<span>Saída</span><b>de ${h.saida_antes} min antes a ${h.saida_depois} min depois conta como no horário</b>`;
+  } else {
+    const j = m.jornada ?? {}, dias = Object.keys(j).sort();
+    $('ponto-jornada').innerHTML = dias.map(k => `<span>${NOME_DIA[k]}</span><b>${dur(j[k])}</b>`).join('')
+      + `<span>Almoço</span><b>${m.almoco} min (descontado)</b><span>Tolerância</span><b>até ${m.tolerancia} min por dia</b>`;
+  }
   const vis = m.dias.filter(d => d.situacao !== 'futuro' && d.situacao !== 'antes_do_controle' && !(d.situacao === 'sem_expediente' && !d.batidas.length)).reverse();
   $('ponto-lista').innerHTML = vis.length ? vis.map(d => {
     const horas = d.batidas.map(b => esc(b.hora) + (b.corrigido ? '<span class="corr" title="Horário corrigido">*</span>' : '')).join(' → ');
